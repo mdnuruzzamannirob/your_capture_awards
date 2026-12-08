@@ -16,12 +16,22 @@ import {
   ArrowUpRight,
   CalendarDays,
   Clock3,
+  Info,
   Ticket,
+  Trophy,
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 
 const EMPTY_CONTESTS: any[] = [];
+
+// Some descriptions were typed with Markdown marks (# heading, **bold**); drop
+// the marks so the card excerpt reads as plain text.
+const cardExcerpt = (description?: string | null) =>
+  htmlToPlainText(description ?? '')
+    .replace(/(^|\s)#{1,6}\s+/g, '$1')
+    .replace(/\*\*|__/g, '')
+    .trim();
 
 const statusLabel: Record<string, string> = {
   ACTIVE: 'Open for entries',
@@ -107,6 +117,8 @@ export default function PhotographerOfTheYearContestsPage() {
             const href = isActive ? `/contest/${contest.id}` : `/contest/${contest.id}`;
             const entryFee = getContestEntryFeeAmount(contest);
             const statusText = statusLabel[contest.status] ?? contest.status;
+            const prizePool = Number(contest.potyPrizePool?.prizePool ?? 0);
+            const prizeCurrency = contest.potyPrizePool?.currency ?? contest?.currency ?? 'USD';
 
             return (
               <article
@@ -144,37 +156,74 @@ export default function PhotographerOfTheYearContestsPage() {
                   </div>
                 </Link>
 
-                <div className="flex flex-1 flex-col gap-5 p-5">
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <div className="bg-surface-secondary border-border-subtle flex min-w-0 items-start gap-2.5 rounded-lg border p-3">
-                      <CalendarDays className="text-primary mt-0.5 size-4 shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-muted-foreground text-[10px] font-semibold tracking-wide uppercase">
-                          Contest dates
-                        </p>
-                        <p className="text-foreground mt-1 text-xs leading-5 font-medium">
-                          {formatDateToDayMonYear(contest.startDate)} –{' '}
-                          {formatDateToDayMonYear(contest.endDate)}
-                        </p>
+                <div className="flex flex-1 flex-col gap-4 p-5">
+                  <div className="space-y-2.5">
+                    {/* One panel for the facts, so the dates get room and stay on one line. */}
+                    <div className="bg-surface-secondary border-border-subtle grid grid-cols-[1.55fr_1fr] divide-x divide-border-subtle rounded-lg border">
+                      <div className="flex min-w-0 items-start gap-2.5 p-3">
+                        <CalendarDays className="text-primary mt-0.5 size-4 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-muted-foreground text-[10px] font-semibold tracking-wider uppercase">
+                            Contest dates
+                          </p>
+                          <p className="text-foreground mt-1 text-xs leading-5 font-medium">
+                            {formatDateToDayMonYear(contest.startDate)} –{' '}
+                            {formatDateToDayMonYear(contest.endDate)}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex min-w-0 items-start gap-2.5 p-3">
+                        <Ticket className="text-primary mt-0.5 size-4 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-muted-foreground text-[10px] font-semibold tracking-wider uppercase">
+                            Entry
+                          </p>
+                          <p className="text-foreground mt-1 text-xs leading-5 font-medium tabular-nums">
+                            {entryFee > 0
+                              ? formatMoney(entryFee, contest?.currency ?? 'USD')
+                              : 'Free entry'}
+                          </p>
+                        </div>
                       </div>
                     </div>
-                    <div className="bg-surface-secondary border-border-subtle flex min-w-0 items-start gap-2.5 rounded-lg border p-3">
-                      <Ticket className="text-primary mt-0.5 size-4 shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-muted-foreground text-[10px] font-semibold tracking-wide uppercase">
-                          Entry
-                        </p>
-                        <p className="text-foreground mt-1 text-xs leading-5 font-medium">
-                          {entryFee > 0
-                            ? formatMoney(entryFee, contest?.currency ?? 'USD')
-                            : 'Free entry'}
-                        </p>
+
+                    {/* Only what the winners share is shown, never the fees or the split. */}
+                    {(prizePool > 0 || entryFee > 0) && (
+                      <div className="from-primary/15 border-primary/30 flex min-w-0 items-center gap-3 rounded-lg border bg-linear-to-r to-transparent px-3 py-2.5">
+                        <span className="bg-primary/15 ring-primary/25 flex size-9 shrink-0 items-center justify-center rounded-full ring-1">
+                          <Trophy className="text-primary size-[18px]" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-muted-foreground flex items-center gap-1 text-[10px] font-semibold tracking-wider uppercase">
+                            Prize for winners
+                            <span className="group/tip relative inline-flex">
+                              <button
+                                type="button"
+                                aria-label="About the prize"
+                                aria-describedby={`prize-tip-${contest.id}`}
+                                className="hover:text-primary focus-visible:text-primary inline-flex rounded-full outline-none"
+                              >
+                                <Info className="size-3" />
+                              </button>
+                              <span
+                                role="tooltip"
+                                id={`prize-tip-${contest.id}`}
+                                className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 -translate-x-1/2 rounded-md border border-white/10 bg-zinc-950 px-2.5 py-1.5 text-[11px] font-medium tracking-normal whitespace-nowrap text-white normal-case opacity-0 shadow-lg transition-opacity duration-150 group-focus-within/tip:opacity-100 group-hover/tip:opacity-100"
+                              >
+                                Prize grows with every entry
+                              </span>
+                            </span>
+                          </div>
+                          <p className="text-primary text-lg leading-6 font-bold tabular-nums">
+                            {formatMoney(prizePool, prizeCurrency)}
+                          </p>
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </div>
 
                   <p className="text-muted-foreground line-clamp-3 min-h-[4.5rem] text-sm leading-6">
-                    {htmlToPlainText(contest.description ?? '') ||
+                    {cardExcerpt(contest.description) ||
                       'See contest details, rules, and current rankings.'}
                   </p>
 
